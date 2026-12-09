@@ -512,10 +512,10 @@ function Login() {
   const handleGoogleResponse = async (
     response
   ) => {
-    console.log(
-      "Google Response:",
-      response
-    );
+    // console.log(
+    //   "Google Response:",
+    //   response
+    // );
 
     if (
       !response ||
@@ -887,176 +887,125 @@ function Login() {
   // =====================================================
   // GOOGLE IDENTITY SERVICES
   // =====================================================
+useEffect(() => {
+  let intervalId = null;
+  let isMounted = true;
 
-  useEffect(() => {
-    let intervalId = null;
-
-    let isMounted = true;
-
-    const renderGoogleButton = () => {
-
-      if (!isMounted) {
-        return false;
-      }
-
-      if (
-        !window.google ||
-        !window.google.accounts ||
-        !window.google.accounts.id
-      ) {
-        return false;
-      }
-
-      const googleButton =
-        document.getElementById(
-          "googleBtn"
-        );
-
-      if (!googleButton) {
-        return false;
-      }
-
-      const availableWidth =
-        Math.floor(
-          googleButton
-            .getBoundingClientRect()
-            .width
-        );
-
-      const googleWidth =
-        Math.max(
-          200,
-          Math.min(
-            400,
-            availableWidth || 278
-          )
-        );
-
-      // =================================================
-      // INITIALIZE GOOGLE ONLY ONCE
-      // =================================================
-
-      if (
-        !googleInitializedRef.current
-      ) {
-
-        window.google.accounts.id.initialize(
-          {
-            client_id:
-              GOOGLE_CLIENT_ID,
-
-            callback:
-              handleGoogleResponse,
-
-            auto_select: false,
-
-            cancel_on_tap_outside:
-              true,
-          }
-        );
-
-        googleInitializedRef.current =
-          true;
-      }
-
-      // =================================================
-      // RENDER BUTTON ONLY ONCE
-      // =================================================
-
-      if (
-        googleRenderedRef.current
-      ) {
-        return true;
-      }
-
-      googleButton.innerHTML = "";
-
-      window.google.accounts.id.renderButton(
-        googleButton,
-        {
-          type: "standard",
-
-          theme: "outline",
-
-          size: "large",
-
-          text: "continue_with",
-
-          shape: "rectangular",
-
-          width: googleWidth,
-
-          logo_alignment: "left",
-        }
-      );
-
-      googleRenderedRef.current =
-        true;
-
-      console.log(
-        "Google button rendered:",
-        googleWidth + "px"
-      );
-
-      return true;
-    };
-
-    // ===================================================
-    // FIRST ATTEMPT
-    // ===================================================
-
-    if (!renderGoogleButton()) {
-
-      intervalId = setInterval(() => {
-
-        if (
-          isMounted &&
-          renderGoogleButton()
-        ) {
-          clearInterval(
-            intervalId
-          );
-
-          intervalId = null;
-        }
-
-      }, 300);
+  const renderGoogleButton = () => {
+    if (!isMounted) {
+      return false;
     }
 
-    // ===================================================
-    // CLEANUP
-    // ===================================================
+    if (
+      !window.google ||
+      !window.google.accounts ||
+      !window.google.accounts.id
+    ) {
+      return false;
+    }
 
-    return () => {
+    const googleButton =
+      document.getElementById("googleBtn");
 
-      isMounted = false;
+    if (!googleButton) {
+      return false;
+    }
 
-      if (intervalId) {
-        clearInterval(
-          intervalId
-        );
+    const availableWidth = Math.floor(
+      googleButton.getBoundingClientRect().width
+    );
 
+    const googleWidth = Math.max(
+      200,
+      Math.min(400, availableWidth || 278)
+    );
+
+    // Initialize Google only once globally
+    if (!window.__gramacareGoogleInitialized) {
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+
+        callback: (response) => {
+          if (
+            typeof window.__gramacareGoogleCallback ===
+            "function"
+          ) {
+            window.__gramacareGoogleCallback(response);
+          }
+        },
+
+        auto_select: false,
+
+        cancel_on_tap_outside: true,
+      });
+
+      window.__gramacareGoogleInitialized = true;
+    }
+
+    // Keep the latest callback
+    window.__gramacareGoogleCallback =
+      handleGoogleResponse;
+
+    // Render button
+    if (
+      googleButton.dataset.googleRendered === "true"
+    ) {
+      return true;
+    }
+
+    googleButton.innerHTML = "";
+
+    window.google.accounts.id.renderButton(
+      googleButton,
+      {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        width: googleWidth,
+        logo_alignment: "left",
+      }
+    );
+
+    googleButton.dataset.googleRendered = "true";
+
+    console.log(
+      "Google button rendered:",
+      googleWidth + "px"
+    );
+
+    return true;
+  };
+
+  // First attempt
+  if (!renderGoogleButton()) {
+    intervalId = setInterval(() => {
+      if (isMounted && renderGoogleButton()) {
+        clearInterval(intervalId);
         intervalId = null;
       }
+    }, 300);
+  }
 
-      googleRenderedRef.current =
-        false;
+  // Cleanup
+  return () => {
+    isMounted = false;
 
-      googleInitializedRef.current =
-        false;
+    if (intervalId) {
+      clearInterval(intervalId);
+    }
 
-      const googleButton =
-        document.getElementById(
-          "googleBtn"
-        );
+    const googleButton =
+      document.getElementById("googleBtn");
 
-      if (googleButton) {
-        googleButton.innerHTML =
-          "";
-      }
-    };
+    if (googleButton) {
+      googleButton.innerHTML = "";
 
-  }, []);
+      delete googleButton.dataset.googleRendered;
+    }
+  };
+}, []);
 
   // =====================================================
   // FORGOT PASSWORD
